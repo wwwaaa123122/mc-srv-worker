@@ -96,10 +96,25 @@ export function Turnstile({ siteKey, onToken, resetKey = 0 }: TurnstileProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteKey, resetKey, resolvedTheme]);
 
+  /**
+   * 看门狗：render() 返回了 id 但没有真的插入 iframe（sitekey 域名不匹配、
+   * 被广告拦截插件挡住等），界面上只会留一个空白方块。宁可给出明确提示，
+   * 也不要让用户对着空白区域点「登录」。
+   */
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const timer = setTimeout(() => {
+      const el = containerRef.current;
+      if (el && !el.querySelector('iframe')) setStatus('failed');
+    }, 12_000);
+    return () => clearTimeout(timer);
+  }, [status]);
+
   if (status === 'failed') {
     return (
-      <p className="text-destructive text-xs" role="alert">
-        人机验证组件加载失败，请检查网络或广告拦截插件后刷新页面。
+      <p className="text-destructive text-xs leading-relaxed" role="alert">
+        人机验证没有加载出来（可能被广告拦截插件挡住，或站点域名不匹配）。
+        请刷新页面重试，或换一个网络环境。
       </p>
     );
   }
