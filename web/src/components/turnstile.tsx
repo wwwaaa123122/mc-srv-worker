@@ -8,6 +8,8 @@
  * 比手动 turnstile.reset(widgetId) 更不容易出错（旧实现漏 reset 会导致重试必然失败）。
  */
 import { useEffect, useRef, useState } from 'react';
+import { RotateCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useTheme } from '@/components/theme-provider';
 
 interface TurnstileApi {
@@ -50,13 +52,19 @@ interface TurnstileProps {
   onToken: (token: string) => void;
   /** 变更该值会重挂载组件（拿到全新令牌） */
   resetKey?: number;
+  /**
+   * 与后端校验的 action 必须一致（服务端会比对 siteverify 返回的 action），
+   * 创建流程传 "create"；论坛自己的验证组件不需要。
+   */
+  action?: string;
 }
 
-export function Turnstile({ siteKey, onToken, resetKey = 0 }: TurnstileProps) {
+export function Turnstile({ siteKey, onToken, resetKey = 0, action }: TurnstileProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
   const { resolvedTheme } = useTheme();
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!siteKey || !containerRef.current) return;
@@ -66,7 +74,7 @@ export function Turnstile({ siteKey, onToken, resetKey = 0 }: TurnstileProps) {
     loadScript()
       .then(() => {
         if (cancelled || !window.turnstile || !containerRef.current) return;
-        widgetId.current = window.turnstile.render(containerRef.current, {
+        const options: Record<string, unknown> = {
           sitekey: siteKey,
           language: 'zh-cn',
           theme: resolvedTheme,
@@ -74,7 +82,9 @@ export function Turnstile({ siteKey, onToken, resetKey = 0 }: TurnstileProps) {
           'expired-callback': () => onToken(''),
           'timeout-callback': () => onToken(''),
           'error-callback': () => onToken(''),
-        });
+        };
+        if (action) options.action = action;
+        widgetId.current = window.turnstile.render(containerRef.current, options);
         setStatus('ready');
       })
       .catch(() => {
@@ -94,7 +104,7 @@ export function Turnstile({ siteKey, onToken, resetKey = 0 }: TurnstileProps) {
     };
     // onToken 每次渲染都是新函数，故意不放进依赖，避免验证框被无限重建
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siteKey, resetKey, resolvedTheme]);
+  }, [siteKey, resetKey, resolvedTheme, attempt]);
 
   /**
    * 看门狗：render() 返回了 id 但没有真的插入 iframe（sitekey 域名不匹配、
@@ -112,10 +122,23 @@ export function Turnstile({ siteKey, onToken, resetKey = 0 }: TurnstileProps) {
 
   if (status === 'failed') {
     return (
-      <p className="text-destructive text-xs leading-relaxed" role="alert">
-        人机验证没有加载出来（可能被广告拦截插件挡住，或站点域名不匹配）。
-        请刷新页面重试，或换一个网络环境。
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-destructive text-xs leading-relaxed" role="alert">
+          人机验证没有加载出来（可能被广告拦截插件挡住，或站点域名不匹配）。
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setStatus('loading');
+            setAttempt((n) => n + 1);
+          }}
+        >
+          <RotateCw className="size-3.5" />
+          重试
+        </Button>
+      </div>
     );
   }
 

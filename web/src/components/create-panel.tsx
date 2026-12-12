@@ -243,6 +243,7 @@ export function CreatePanel({ onCreated, onManage }: CreatePanelProps) {
               <Label>人机验证</Label>
               <Turnstile
                 siteKey={config.turnstile.siteKey}
+                action={config.turnstile.action}
                 onToken={setTurnstileToken}
                 resetKey={turnstileKey}
               />

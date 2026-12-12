@@ -68,6 +68,10 @@ export function friendlyMessage(err: unknown): string {
         break;
     }
     if (err.status === 429) return '操作太频繁了，等一分钟再试';
+    // 人机验证的服务端细节（action/hostname 不匹配）对用户没有意义，统一成一句可操作的
+    if (/action 不匹配|域名不匹配|人机验证失败/.test(err.message)) {
+      return '人机验证没通过，请刷新页面后重新验证';
+    }
     if (err.status === 403) return err.message || '被拒绝了，请检查输入内容';
     if (err.status >= 500) return `服务器出错了（${err.status}），请稍后再试`;
     return err.message;

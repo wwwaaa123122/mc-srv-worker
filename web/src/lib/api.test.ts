@@ -32,6 +32,11 @@ describe('friendlyMessage', () => {
   it('普通错误原样透传', () => {
     expect(friendlyMessage(new ApiError('端口需在 1~65535 之间', 400))).toBe('端口需在 1~65535 之间');
   });
+
+  it('人机验证的技术细节被翻译成可操作提示', () => {
+    expect(friendlyMessage(new ApiError('人机验证失败（action 不匹配）', 403))).toContain('重新验证');
+    expect(friendlyMessage(new ApiError('人机验证失败（域名不匹配）', 403))).toContain('重新验证');
+  });
 });
 
 describe('createDomain', () => {
