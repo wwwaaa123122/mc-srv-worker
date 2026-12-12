@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MC Debug 面板</title>
+    <style>
+      body {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        margin: 0;
+        padding: 24px;
+        background: #fafaf9;
+        color: #1c1917;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 16px;
+      }
+      input,
+      button {
+        font: inherit;
+        padding: 6px 10px;
+        border: 1px solid #d6d3d1;
+        background: #fff;
+      }
+      input {
+        width: 260px;
+        margin-right: 8px;
+      }
+      button {
+        cursor: pointer;
+        background: #4f46e5;
+        border-color: #4f46e5;
+        color: #fff;
+      }
+      pre {
+        margin-top: 16px;
+        padding: 12px;
+        background: #fff;
+        border: 1px solid #d6d3d1;
+        white-space: pre-wrap;
+        word-break: break-all;
+        min-height: 120px;
+      }
+      .row {
+        margin-bottom: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>MC Debug 面板</h1>
+    <p>直接打 /api/create，看原始响应。人机验证开启时匿名请求会被拒绝，属正常。</p>
+    <div class="row">
+      <input id="address" placeholder="example.com:25565" />
+      <input id="prefix" placeholder="前缀（可选）" />
+    </div>
+    <div class="row">
+      <button id="run">生成 + Debug</button>
+    </div>
+    <pre id="log">等待请求…</pre>
+    <!-- CSP 不允许内联脚本，逻辑放在 debug.js -->
+    <script src="/debug.js"></script>
+  </body>
+</html>

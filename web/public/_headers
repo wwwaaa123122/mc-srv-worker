@@ -1,0 +1,18 @@
+# Cloudflare Workers 静态资源响应头
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://challenges.cloudflare.com https://i.182030.xyz https://x.182030.xyz; frame-src https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+
+# HTML 每次回源校验：部署新版后用户立刻拿到新包，而不是被缓存的旧 index.html 卡住
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+# 带 hash 的构建产物可以长期强缓存
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

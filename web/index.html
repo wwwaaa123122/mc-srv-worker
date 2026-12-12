@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="为 Minecraft 服务器一键生成带 SRV 记录的免端口域名。无需登录即可使用，登录后可长期管理。"
+    />
+    <meta name="theme-color" content="#0c0a09" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <title>MC 免端口域名生成器</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- 外置脚本：CSP 的 script-src 不含 'unsafe-inline'，内联主题初始化会被浏览器拦截 -->
+    <script src="/theme-init.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

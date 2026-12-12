@@ -1,0 +1,187 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* shadcn/ui 主题变量 — stone 基调 + 星辰旅人品牌色（靛蓝/星紫），与 starlr-forum-frontend 同一套令牌 */
+:root {
+  --radius: 0rem;
+  --background: oklch(0.985 0.002 247.839);
+  --foreground: oklch(0.216 0.006 56.043);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.216 0.006 56.043);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.216 0.006 56.043);
+  --primary: oklch(0.51 0.13 265.5);
+  --primary-foreground: oklch(0.98 0.005 250);
+  --secondary: oklch(0.967 0.001 286.375);
+  --secondary-foreground: oklch(0.21 0.006 56.043);
+  --muted: oklch(0.97 0.001 286.375);
+  --muted-foreground: oklch(0.552 0.011 58.071);
+  --accent: oklch(0.967 0.005 260);
+  --accent-foreground: oklch(0.21 0.006 56.043);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.923 0.003 48.717);
+  --input: oklch(0.923 0.003 48.717);
+  --ring: oklch(0.51 0.13 265.5);
+  /* 语义状态色：全站「成功 / 警告」统一走这两个令牌 */
+  --success: oklch(0.508 0.118 165.612);
+  --success-foreground: oklch(0.98 0.01 165);
+  --warning: oklch(0.555 0.163 48.998);
+  --warning-foreground: oklch(0.28 0.07 46);
+}
+
+.dark {
+  --background: oklch(0.147 0.004 285.8);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.186 0.005 285.9);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.186 0.005 285.9);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.55 0.15 266);
+  --primary-foreground: oklch(0.98 0.005 250);
+  --secondary: oklch(0.274 0.006 286.033);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.006 286.033);
+  --muted-foreground: oklch(0.705 0.015 286.067);
+  --accent: oklch(0.274 0.008 265);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.68 0.14 266);
+  --success: oklch(0.765 0.177 163.223);
+  --success-foreground: oklch(0.2 0.03 165);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-foreground: oklch(0.28 0.07 46);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+}
+
+@layer base {
+  /* 稳定滚动条占位：弹层锁定滚动时顶栏不再左右移动 */
+  html {
+    scrollbar-gutter: stable;
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  ::selection {
+    @apply bg-primary/20;
+  }
+  /* 统一键盘焦点反馈 */
+  :focus-visible {
+    @apply outline-none ring-ring/50 ring-[3px];
+  }
+  /* 尊重系统「减少动效」偏好 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* 卡片容器统一入口：页面里不要再手写 bg-card border */
+@layer components {
+  .surface {
+    @apply border bg-card;
+  }
+  .surface-interactive {
+    @apply border bg-card transition-colors;
+  }
+  .surface-interactive:hover {
+    @apply border-primary/40;
+  }
+  .row-interactive {
+    @apply transition-colors;
+  }
+  .row-interactive:hover {
+    @apply bg-accent/40;
+  }
+  /* 等宽展示：域名 / 授权码 */
+  .mono-value {
+    @apply font-mono text-[0.95em] tracking-tight break-all;
+  }
+}
+
+/* 移动端安全区 */
+@supports (padding: max(0px)) {
+  .safe-bottom {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* 背景装饰：低饱和星尘，深浅色都成立 */
+.app-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.app-backdrop::before,
+.app-backdrop::after {
+  content: "";
+  position: absolute;
+  width: 42rem;
+  height: 42rem;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.28;
+}
+.app-backdrop::before {
+  top: -14rem;
+  right: -10rem;
+  background: radial-gradient(circle at center, var(--primary), transparent 70%);
+}
+.app-backdrop::after {
+  bottom: -18rem;
+  left: -12rem;
+  background: radial-gradient(circle at center, var(--color-indigo-400, #818cf8), transparent 70%);
+  opacity: 0.16;
+}
+.dark .app-backdrop::before {
+  opacity: 0.2;
+}
+.dark .app-backdrop::after {
+  opacity: 0.12;
+}

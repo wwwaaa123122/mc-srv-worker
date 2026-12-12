@@ -36,6 +36,11 @@ FORUM_AUDIENCE = "api"
 FORUM_SSO_ORIGIN = "https://forum.182030.xyz"
 USER_RECORD_LIMIT = "10"
 
+# 前端构建产物（React + Vite）：web/ 源码 → web/dist 静态资源
+# `npx wrangler deploy` 会先跑 [build] 里的命令（首次需先 `npm --prefix web install`）
+[build]
+command = "npm --prefix web run build"
+
 [assets]
-directory = "./public"
+directory = "./web/dist"
 binding = "ASSETS"

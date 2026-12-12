@@ -2,3 +2,5 @@
 .wrangler
 node_modules
 *.log
+# 前端构建产物（由 `npm --prefix web run build` 生成）
+web/dist

@@ -67,6 +67,8 @@ export default {
         const { enabled, siteKey } = turnstileConfig(env);
         const forum = await forumPublicConfig(env);
         return json({
+          // 根域名仅用于前端展示（"将生成 xxx.zako.mom"），不是敏感信息
+          baseDomain: env.BASE_DOMAIN || "",
           turnstile: {
             enabled,
             siteKey: enabled ? siteKey : "",
