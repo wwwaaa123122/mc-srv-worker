@@ -84,8 +84,13 @@ export function Turnstile({ siteKey, onToken, resetKey = 0, action }: TurnstileP
           'error-callback': () => onToken(''),
         };
         if (action) options.action = action;
-        widgetId.current = window.turnstile.render(containerRef.current, options);
-        setStatus('ready');
+        try {
+          widgetId.current = window.turnstile.render(containerRef.current, options);
+          setStatus('ready');
+        } catch {
+          // sitekey 非法、容器重复渲染等：直接暴露给用户，而不是留一个空白方块
+          if (!cancelled) setStatus('failed');
+        }
       })
       .catch(() => {
         if (!cancelled) setStatus('failed');
@@ -107,24 +112,16 @@ export function Turnstile({ siteKey, onToken, resetKey = 0, action }: TurnstileP
   }, [siteKey, resetKey, resolvedTheme, attempt]);
 
   /**
-   * 看门狗：render() 返回了 id 但没有真的插入 iframe（sitekey 域名不匹配、
-   * 被广告拦截插件挡住等），界面上只会留一个空白方块。宁可给出明确提示，
-   * 也不要让用户对着空白区域点「登录」。
+   * 注意：这里**不要**用「容器里有没有 iframe」来判断成功与否。
+   * Turnstile 把验证框渲染在 shadow DOM 里，`container.querySelector('iframe')`
+   * 永远是 null —— 之前那版看门狗因此会在 12 秒后误判失败，把已经加载好的验证框
+   * 连同用户刚点出来的令牌一起销毁。失败只认两种情况：脚本加载失败、render() 抛错。
    */
-  useEffect(() => {
-    if (status !== 'ready') return;
-    const timer = setTimeout(() => {
-      const el = containerRef.current;
-      if (el && !el.querySelector('iframe')) setStatus('failed');
-    }, 12_000);
-    return () => clearTimeout(timer);
-  }, [status]);
-
   if (status === 'failed') {
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-destructive text-xs leading-relaxed" role="alert">
-          人机验证没有加载出来（可能被广告拦截插件挡住，或站点域名不匹配）。
+          人机验证没能加载出来（可能被广告拦截插件挡住，或网络异常）。
         </p>
         <Button
           type="button"
