@@ -144,8 +144,8 @@ export async function fetchSiteConfig(): Promise<SiteConfig> {
     forum: {
       apiBase: (data.forum?.apiBase || 'https://i.182030.xyz').replace(/\/+$/, ''),
       turnstileSiteKey: data.forum?.turnstileSiteKey ?? null,
-      registerUrl: data.forum?.registerUrl || 'https://forum.182030.xyz/register',
-      ssoOrigin: (data.forum?.ssoOrigin || 'https://forum.182030.xyz').replace(/\/+$/, ''),
+      registerUrl: data.forum?.registerUrl || 'https://starlr.tech/register',
+      ssoOrigin: (data.forum?.ssoOrigin || 'https://starlr.tech').replace(/\/+$/, ''),
     },
   };
 }

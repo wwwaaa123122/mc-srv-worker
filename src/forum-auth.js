@@ -31,7 +31,7 @@ const publicKeyCache = new Map();
 export function forumDefaults(env) {
   return {
     audience: env.FORUM_AUDIENCE || "api",
-    ssoOrigin: (env.FORUM_SSO_ORIGIN || "https://forum.182030.xyz").replace(/\/+$/, "")
+    ssoOrigin: (env.FORUM_SSO_ORIGIN || "https://starlr.tech").replace(/\/+$/, "")
   };
 }
 
@@ -202,7 +202,7 @@ export async function forumPublicConfig(env) {
   const fallback = {
     apiBase: base,
     turnstileSiteKey: null,
-    registerUrl: "https://forum.182030.xyz/register",
+    registerUrl: "https://starlr.tech/register",
     ssoOrigin: forumDefaults(env).ssoOrigin
   };
   try {
@@ -212,7 +212,7 @@ export async function forumPublicConfig(env) {
     const out = {
       apiBase: base,
       turnstileSiteKey: (data && data.turnstileSiteKey) || null,
-      registerUrl: "https://forum.182030.xyz/register",
+      registerUrl: "https://starlr.tech/register",
       ssoOrigin: forumDefaults(env).ssoOrigin
     };
     forumConfigCache = { data: out, fetchedAt: now };

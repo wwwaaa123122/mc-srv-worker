@@ -13,8 +13,8 @@ export const FALLBACK_CONFIG: SiteConfig = {
   forum: {
     apiBase: 'https://i.182030.xyz',
     turnstileSiteKey: null,
-    registerUrl: 'https://forum.182030.xyz/register',
-    ssoOrigin: 'https://forum.182030.xyz',
+    registerUrl: 'https://starlr.tech/register',
+    ssoOrigin: 'https://starlr.tech',
   },
 };
 
