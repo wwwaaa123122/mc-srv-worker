@@ -20,12 +20,16 @@ import { turnstileConfig, verifyTurnstile } from "./turnstile";
 import { isBlockedTarget, blockedTargetReason } from "./ipGuard";
 import { forumUserFromRequest, forumPublicConfig } from "./forum-auth";
 import { bindUser, countUserRecords, listUserRecords } from "./user-records";
+import { ClientError } from "./errors.js";
 
-function json(data, status = 200) {
+function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders
     }
   });
 }
@@ -309,16 +313,22 @@ export default {
         const auth = await forumUserFromRequest(env, request);
         if (auth.present && !auth.ok) return authError(auth);
 
-        if (!sub || !target || !port) {
+        if (!sub || !target || port === undefined || port === null || port === "") {
           return json({ error: "参数不完整" }, 400);
         }
         if (typeof sub !== "string" || !/^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$/.test(sub.trim().toLowerCase())) {
           return json({ error: "前缀格式不正确" }, 400);
         }
+        const normalizedSub = sub.trim().toLowerCase();
         if (typeof target !== "string" || !/^[a-z0-9_.:-]{1,253}$/i.test(target.trim())) {
           return json({ error: "服务器地址格式不正确" }, 400);
         }
-        const portNum = parseInt(port, 10);
+        const normalizedTarget = target.trim().toLowerCase();
+        const portRaw = String(port).trim();
+        if (!/^\d{1,5}$/.test(portRaw)) {
+          return json({ error: "端口需为 1~65535 的整数" }, 400);
+        }
+        const portNum = Number(portRaw);
         if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
           return json({ error: "端口需为 1~65535 的整数" }, 400);
         }
@@ -326,11 +336,11 @@ export default {
           return json({ error: "请填写授权码，或先登录论坛账号" }, 400);
         }
 
-        if (isBlockedTarget(target)) {
-          return json({ error: blockedTargetReason(target) }, 403);
+        if (isBlockedTarget(normalizedTarget)) {
+          return json({ error: blockedTargetReason(normalizedTarget) }, 403);
         }
 
-        const result = await updateDNS(env, sub, target, port, {
+        const result = await updateDNS(env, normalizedSub, normalizedTarget, portNum, {
           authCode,
           uid: auth.ok ? auth.uid : null
         });
@@ -354,14 +364,18 @@ export default {
         const auth = await forumUserFromRequest(env, request);
         if (auth.present && !auth.ok) return authError(auth);
 
-        if (!sub) {
+        if (!sub || typeof sub !== "string") {
           return json({ error: "参数不完整" }, 400);
+        }
+        const normalizedSub = sub.trim().toLowerCase();
+        if (!/^[a-z0-9](?:[a-z0-9-]{0,18}[a-z0-9])?$/.test(normalizedSub)) {
+          return json({ error: "前缀格式不正确" }, 400);
         }
         if (!authCode && !auth.ok) {
           return json({ error: "请填写授权码，或先登录论坛账号" }, 400);
         }
 
-        const result = await deleteDNS(env, sub, {
+        const result = await deleteDNS(env, normalizedSub, {
           authCode,
           uid: auth.ok ? auth.uid : null
         });
@@ -377,13 +391,14 @@ export default {
       return new Response("Not Found", { status: 404 });
 
     } catch (e) {
-      return json(
-        {
-          error: e.message,
-          stack: e.stack
-        },
-        500
-      );
+      if (e instanceof ClientError) {
+        const body = { error: e.message };
+        if (e.code) body.code = e.code;
+        return json(body, e.status);
+      }
+      // 内部异常只记服务端日志，不把 message/stack 暴露给客户端
+      console.error("[mc-srv-worker]", e?.stack || e);
+      return json({ error: "服务器内部错误，请稍后重试" }, 500);
     }
   }
 };

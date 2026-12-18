@@ -1,4 +1,6 @@
 import { writeIndex } from "./user-records";
+import { verifyAuthCode } from "./auth.js";
+import { ClientError } from "./errors.js";
 
 /**
  * 修改已有解析（A + SRV）。
@@ -23,14 +25,21 @@ export async function updateDNS(env, sub, newTarget, newPort, opts = {}) {
   const key = sub;
   const dataRaw = await env.MC_KV.get(key);
 
-  if (!dataRaw) throw new Error("记录不存在");
+  if (!dataRaw) throw new ClientError("记录不存在", 404, "NOT_FOUND");
 
-  const data = JSON.parse(dataRaw);
+  let data;
+  try {
+    data = JSON.parse(dataRaw);
+  } catch {
+    throw new Error("记录数据异常");
+  }
 
   const isOwner = Boolean(uid && data.user_id && data.user_id === uid);
   if (!isOwner) {
-    if (!authCode) throw new Error("缺少授权码");
-    if (data.authCode !== authCode) throw new Error("授权码错误");
+    if (!authCode) throw new ClientError("缺少授权码", 400, "AUTH_CODE_REQUIRED");
+    if (!verifyAuthCode(data.authCode, authCode)) {
+      throw new ClientError("授权码错误", 403, "AUTH_CODE_INVALID");
+    }
   }
 
   const isIP = /^\d+\.\d+\.\d+\.\d+$/.test(newTarget);
@@ -161,7 +170,7 @@ export async function updateDNS(env, sub, newTarget, newPort, opts = {}) {
         throw new Error("SRV更新失败: " + JSON.stringify(srvResult.errors));
       }
     } else {
-      throw new Error("SRV记录不存在");
+      throw new ClientError("SRV记录不存在", 404, "SRV_NOT_FOUND");
     }
   }
 

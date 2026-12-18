@@ -6,6 +6,8 @@
  *   - opts.uid 与记录绑定的论坛用户 id 一致（已登录用户免授权码）
  */
 import { removeIndex } from "./user-records";
+import { verifyAuthCode } from "./auth.js";
+import { ClientError } from "./errors.js";
 
 export async function deleteDNS(env, sub, opts = {}) {
   const authCode = opts.authCode;
@@ -23,14 +25,21 @@ export async function deleteDNS(env, sub, opts = {}) {
   const key = sub;
   const dataRaw = await env.MC_KV.get(key);
 
-  if (!dataRaw) throw new Error("记录不存在");
+  if (!dataRaw) throw new ClientError("记录不存在", 404, "NOT_FOUND");
 
-  const data = JSON.parse(dataRaw);
+  let data;
+  try {
+    data = JSON.parse(dataRaw);
+  } catch {
+    throw new Error("记录数据异常");
+  }
 
   const isOwner = Boolean(uid && data.user_id && data.user_id === uid);
   if (!isOwner) {
-    if (!authCode) throw new Error("缺少授权码");
-    if (data.authCode !== authCode) throw new Error("授权码错误");
+    if (!authCode) throw new ClientError("缺少授权码", 400, "AUTH_CODE_REQUIRED");
+    if (!verifyAuthCode(data.authCode, authCode)) {
+      throw new ClientError("授权码错误", 403, "AUTH_CODE_INVALID");
+    }
   }
 
   const srvName = `_minecraft._tcp.${sub}.${base}`;

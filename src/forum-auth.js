@@ -71,17 +71,26 @@ async function fetchJwks(env, jwksUrl, force = false) {
   if (!force && cached && cached.keys && now - cached.fetchedAt < JWKS_TTL_MS) {
     return cached.keys;
   }
-  const res = await fetch(jwksUrl, { cf: { cacheTtl: 300, cacheEverything: true } });
-  if (!res.ok) throw new Error(`JWKS 拉取失败 (${res.status})`);
-  const data = await res.json();
-  const keys = Array.isArray(data.keys) ? data.keys : [];
-  if (keys.length === 0) throw new Error("JWKS 中没有可用公钥");
-  jwksCache.set(jwksUrl, { keys, fetchedAt: now });
-  return keys;
+  try {
+    const res = await fetch(jwksUrl, {
+      cf: { cacheTtl: 300, cacheEverything: true },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) throw new Error(`JWKS 拉取失败 (${res.status})`);
+    const data = await res.json();
+    const keys = Array.isArray(data.keys) ? data.keys : [];
+    if (keys.length === 0) throw new Error("JWKS 中没有可用公钥");
+    jwksCache.set(jwksUrl, { keys, fetchedAt: now });
+    return keys;
+  } catch (e) {
+    // 刷新失败时降级使用过期公钥，避免论坛/网络短暂抖动导致已登录用户全部 401
+    if (cached && cached.keys) return cached.keys;
+    throw e;
+  }
 }
 
-async function importPublicKey(kid, jwk) {
-  const cached = publicKeyCache.get(kid);
+async function importPublicKey(cacheKey, jwk) {
+  const cached = publicKeyCache.get(cacheKey);
   if (cached) return cached;
   const key = await crypto.subtle.importKey(
     "jwk",
@@ -90,7 +99,7 @@ async function importPublicKey(kid, jwk) {
     false,
     ["verify"]
   );
-  publicKeyCache.set(kid, key);
+  publicKeyCache.set(cacheKey, key);
   return key;
 }
 
@@ -141,7 +150,7 @@ export async function verifyForumToken(env, token) {
   }
   if (!entry) return { ok: false, reason: "unknown_kid" };
 
-  const publicKey = await importPublicKey(header.kid, entry);
+  const publicKey = await importPublicKey(`${jwksUrl}:${header.kid}`, entry);
   let signature;
   try {
     signature = b64uToBytes(parts[2]);
@@ -191,7 +200,9 @@ export async function forumUserFromRequest(env, request) {
  * 拉取失败时返回 siteKey = null，前端登录表单则不渲染验证组件。
  */
 let forumConfigCache = { data: null, fetchedAt: 0 };
+let forumConfigFailedAt = 0;
 const FORUM_CONFIG_TTL_MS = 5 * 60 * 1000;
+const FORUM_CONFIG_FAIL_TTL_MS = 30 * 1000;
 
 export async function forumPublicConfig(env) {
   const now = Date.now();
@@ -199,25 +210,35 @@ export async function forumPublicConfig(env) {
     return forumConfigCache.data;
   }
   const base = (env.FORUM_API_BASE || "https://i.182030.xyz").replace(/\/+$/, "");
+  const ssoOrigin = forumDefaults(env).ssoOrigin;
   const fallback = {
     apiBase: base,
     turnstileSiteKey: null,
-    registerUrl: "https://starlr.tech/register",
-    ssoOrigin: forumDefaults(env).ssoOrigin
+    registerUrl: `${ssoOrigin}/register`,
+    ssoOrigin
   };
+  // 上游不可用时短暂负缓存，避免故障期间每个页面加载都回源打爆论坛
+  if (!forumConfigCache.data && forumConfigFailedAt && now - forumConfigFailedAt < FORUM_CONFIG_FAIL_TTL_MS) {
+    return fallback;
+  }
   try {
-    const res = await fetch(`${base}/api/config`, { cf: { cacheTtl: 300, cacheEverything: true } });
+    const res = await fetch(`${base}/api/config`, {
+      cf: { cacheTtl: 300, cacheEverything: true },
+      signal: AbortSignal.timeout(5000)
+    });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     const out = {
       apiBase: base,
       turnstileSiteKey: (data && data.turnstileSiteKey) || null,
-      registerUrl: "https://starlr.tech/register",
-      ssoOrigin: forumDefaults(env).ssoOrigin
+      registerUrl: `${ssoOrigin}/register`,
+      ssoOrigin
     };
     forumConfigCache = { data: out, fetchedAt: now };
+    forumConfigFailedAt = 0;
     return out;
   } catch {
+    forumConfigFailedAt = now;
     return fallback;
   }
 }

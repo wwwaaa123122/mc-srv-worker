@@ -6,6 +6,8 @@
  * DRY_RUN=true 时跳过真实 DNS 写入（仅本地开发/冒烟测试用），
  * 只落 KV，便于在本地完整走通业务流程。
  */
+import { generateAuthCode } from "./auth.js";
+
 export async function createDNSRecords(env, sub, targetHost, port, userId = null) {
   const base = env.BASE_DOMAIN;
 
@@ -23,90 +25,100 @@ export async function createDNSRecords(env, sub, targetHost, port, userId = null
   const randomSub = "mc-" + crypto.randomUUID().slice(0, 6);
   const fullAName = `${randomSub}.${base}`;
 
-  const authCode = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+  const authCode = generateAuthCode();
 
   let finalTarget = targetHost;
+  let aRecordId = null;
+  let srvRecordId = null;
 
-  if (isIP) {
+  try {
+    if (isIP) {
+      if (dryRun) {
+        console.warn(`[DRY_RUN] 跳过 A 记录创建: ${fullAName} -> ${targetHost}`);
+      } else {
+        const aRes = await fetch(
+          `https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/dns_records`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              type: "A",
+              name: fullAName,
+              content: targetHost,
+              ttl: 120,
+            }),
+          }
+        );
+
+        const aJson = await aRes.json();
+
+        if (!aJson.success) {
+          throw new Error("A记录创建失败: " + JSON.stringify(aJson.errors));
+        }
+        aRecordId = aJson.result?.id || null;
+      }
+
+      finalTarget = fullAName;
+    }
+
     if (dryRun) {
-      console.warn(`[DRY_RUN] 跳过 A 记录创建: ${fullAName} -> ${targetHost}`);
+      console.warn(`[DRY_RUN] 跳过 SRV 记录创建: _minecraft._tcp.${sub}.${base}`);
     } else {
-      const aRes = await fetch(
+      const srvRes = await fetch(
         `https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/dns_records`,
         {
           method: "POST",
           headers,
           body: JSON.stringify({
-            type: "A",
-            name: fullAName,
-            content: targetHost,
-            ttl: 120,
+            type: "SRV",
+            name: `_minecraft._tcp.${sub}.${base}`,
+            data: {
+              priority: 0,
+              weight: 5,
+              port: parseInt(port, 10),
+              target: finalTarget
+            }
           }),
         }
       );
 
-      const aJson = await aRes.json();
+      const srvJson = await srvRes.json();
 
-      if (!aJson.success) {
-        throw new Error("A记录创建失败: " + JSON.stringify(aJson.errors));
+      if (!srvJson.success) {
+        throw new Error("SRV创建失败: " + JSON.stringify(srvJson.errors));
       }
+      srvRecordId = srvJson.result?.id || null;
     }
 
-    finalTarget = fullAName;
-  }
+    const record = {
+      target: finalTarget,
+      port,
+      authCode,
+      created: Date.now(),
+      aRecord: isIP ? fullAName : null,
+      user_id: userId || null
+    };
 
-  const record = {
-    target: finalTarget,
-    port,
-    authCode,
-    created: Date.now(),
-    aRecord: isIP ? fullAName : null,
-    user_id: userId || null
-  };
+    await env.MC_KV.put(sub, JSON.stringify(record));
 
-  await env.MC_KV.put(
-    sub,
-    JSON.stringify(record)
-  );
-
-  if (dryRun) {
-    console.warn(`[DRY_RUN] 跳过 SRV 记录创建: _minecraft._tcp.${sub}.${base}`);
     return {
       domain: `${sub}.${base}`,
       authCode,
       record,
       dryRun
     };
-  }
-
-  const srvRes = await fetch(
-    `https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/dns_records`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        type: "SRV",
-        name: `_minecraft._tcp.${sub}.${base}`,
-        data: {
-          priority: 0,
-          weight: 5,
-          port: parseInt(port),
-          target: finalTarget
-        }
-      }),
+  } catch (e) {
+    // 任一步失败都尽量回滚已创建的 DNS 记录，避免留下无主记录 / 前缀被占
+    if (!dryRun) {
+      const rollback = async (id) => {
+        if (!id) return;
+        await fetch(
+          `https://api.cloudflare.com/client/v4/zones/${env.CF_ZONE_ID}/dns_records/${id}`,
+          { method: "DELETE", headers }
+        ).catch(() => undefined);
+      };
+      await Promise.all([rollback(srvRecordId), rollback(aRecordId)]);
     }
-  );
-
-  const srvJson = await srvRes.json();
-
-  if (!srvJson.success) {
-    throw new Error("SRV创建失败: " + JSON.stringify(srvJson.errors));
+    throw e;
   }
-
-  return {
-    domain: `${sub}.${base}`,
-    authCode,
-    record,
-    dryRun
-  };
 }
